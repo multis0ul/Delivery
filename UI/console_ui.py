@@ -1,0 +1,225 @@
+from Models.Client import Client
+from Models.Courier import Courier
+from Models.Order import OrderStatus
+from Models.Order_item import OrderItem
+from Models.Delivery_metod import (
+    StandardDelivery,
+    ExpressDelivery,
+    PickupDelivery,
+)
+from Services.Order_service import OrderService
+
+
+class ConsoleUI:
+    """Консольный интерфейс. Отвечает только за ввод/вывод."""
+
+    DELIVERY_METHODS = {
+        "1": StandardDelivery(),
+        "2": ExpressDelivery(),
+        "3": PickupDelivery(),
+    }
+
+    STATUSES = {
+        "1": OrderStatus.CREATED,
+        "2": OrderStatus.PROCESSING,
+        "3": OrderStatus.DELIVERING,
+        "4": OrderStatus.COMPLETED,
+        "5": OrderStatus.CANCELLED,
+    }
+
+    def __init__(self, service: OrderService):
+        self._service = service
+
+    def run(self) -> None:
+        print("=== Консольный симулятор службы доставки ===")
+        while True:
+            self._print_menu()
+            choice = input("Выберите действие: ").strip()
+            try:
+                if choice == "1":
+                    self._create_order()
+                elif choice == "2":
+                    self._show_orders()
+                elif choice == "3":
+                    self._choose_delivery()
+                elif choice == "4":
+                    self._assign_courier()
+                elif choice == "5":
+                    self._change_status()
+                elif choice == "6":
+                    self._edit_order()
+                elif choice == "0":
+                    print("До свидания!")
+                    break
+                else:
+                    print("Неизвестная команда. Попробуйте снова.")
+            except ValueError as e:
+                print(f"Ошибка: {e}")
+            except Exception as e:
+                print(f"Непредвиденная ошибка: {e}")
+
+    @staticmethod
+    def _print_menu() -> None:
+        print("\nМеню:")
+        print("1 - Создать новый заказ")
+        print("2 - Показать список заказов")
+        print("3 - Выбрать способ доставки")
+        print("4 - Назначить курьера")
+        print("5 - Изменить статус заказа")
+        print("6 - Редактировать заказ (добавить/удалить товар)")
+        print("0 - Выйти")
+
+    def _read_int(self, prompt: str, min_value: int = 1) -> int:
+        raw = input(prompt).strip()
+        if not raw.isdigit():
+            raise ValueError("Ожидается целое положительное число")
+        value = int(raw)
+        if value < min_value:
+            raise ValueError(f"Значение должно быть не меньше {min_value}")
+        return value
+
+    def _read_float(self, prompt: str) -> float:
+        raw = input(prompt).strip().replace(",", ".")
+        try:
+            value = float(raw)
+        except ValueError:
+            raise ValueError("Ожидается число (например, 199.90)")
+        if value < 0:
+            raise ValueError("Число не может быть отрицательным")
+        return value
+
+    def _create_order(self) -> None:
+        print("\n--- Создание заказа ---")
+        name = input("Имя клиента: ")
+        phone = input("Телефон клиента: ")
+        address = input("Адрес доставки: ")
+        client = Client(name, phone, address)
+        order = self._service.create_order(client)
+
+        while True:
+            title = input("Название товара (или пусто для завершения): ").strip()
+            if not title:
+                break
+            quantity = self._read_int("Количество: ")
+            price = self._read_float("Цена за единицу: ")
+            order.add_item(OrderItem(title, quantity, price))
+            print("Позиция добавлена.")
+
+        print(f"\nЗаказ №{order.number} создан.")
+        print(order.info())
+
+    def _edit_order(self) -> None:
+        number = self._read_int("Номер заказа для редактирования: ")
+        order = self._service.get_order(number)
+
+        # Проверяем статус. Редактировать можно только "Созданные" заказы.
+        # (Эта проверка уже есть внутри Order, но лучше сразу предупредить пользователя)
+        if order.status.value != "Создан":
+            raise ValueError("Редактировать можно только заказы в статусе 'Создан'")
+
+        while True:
+            print(f"\n--- Редактирование заказа №{number} ---")
+            # Выводим текущие позиции с номерами
+            if not order.items:
+                print("В заказе пока нет товаров.")
+            else:
+                print("Текущие товары:")
+                for i, item in enumerate(order.items, start=1):
+                    print(f"  {i}. {item}")
+
+            print("\nЧто вы хотите сделать?")
+            print("1 - Добавить товар")
+            print("2 - Удалить товар")
+            print("0 - Вернуться в главное меню")
+
+            choice = input("Выберите действие: ").strip()
+
+            if choice == "0":
+                print("Выход из режима редактирования.")
+                print(order.info())  # Показываем итоговое состояние
+                break
+
+            elif choice == "1":
+                # Логика добавления товара
+                try:
+                    title = input("Название товара: ").strip()
+                    quantity = self._read_int("Количество: ")
+                    price = self._read_float("Цена за единицу: ")
+                    item = OrderItem(title, quantity, price)
+                    self._service.add_item(number, item)
+                    print("Товар добавлен.")
+                except ValueError as e:
+                    print(f"Ошибка: {e}")
+
+            elif choice == "2":
+                # Логика удаления товара
+                if not order.items:
+                    print("Нечего удалять, заказ пуст.")
+                    continue
+                try:
+                    # Просим номер товара (с 1), отнимаем 1 для Python (с 0)
+                    item_idx = self._read_int("Номер товара для удаления: ") - 1
+                    self._service.remove_item(number, item_idx)
+                except ValueError as e:
+                    print(f"Ошибка: {e}")
+            else:
+                print("Неизвестная команда. Попробуйте снова.")
+
+    def _show_orders(self) -> None:
+        orders = self._service.orders
+        if not orders:
+            print("Список заказов пуст.")
+            return
+        print("\n--- Список заказов ---")
+        for order in orders:
+            print(order.info())
+            print("-" * 40)
+
+    def _choose_delivery(self) -> None:
+        number = self._read_int("Номер заказа: ")
+        order = self._service.get_order(number)
+        print("Доступные способы доставки:")
+        for key, method in self.DELIVERY_METHODS.items():
+            cost = method.calculate_cost(order.total)
+            print(
+                f"  {key}. {method.get_name()} — {cost:.2f} руб., "
+                f"срок: {method.calculate_term()}"
+            )
+        key = input("Выберите способ доставки: ").strip()
+        method = self.DELIVERY_METHODS.get(key)
+        if method is None:
+            raise ValueError("Неизвестный способ доставки")
+        order.set_delivery_method(method)
+        cost = method.calculate_cost(order.total)
+        print(
+            f"Способ доставки выбран: {method.get_name()}. "
+            f"Стоимость: {cost:.2f} руб. Срок: {method.calculate_term()}"
+        )
+
+    def _assign_courier(self) -> None:
+        number = self._read_int("Номер заказа: ")
+        order = self._service.get_order(number)
+        if order.delivery_method is None:
+            raise ValueError("Сначала выберите способ доставки")
+        if not order.delivery_method.requires_courier():
+            raise ValueError("Для самовывоза курьер не требуется")
+        name = input("Имя курьера: ")
+        phone = input("Телефон курьера: ")
+        courier = Courier(name, phone)
+        order.assign_courier(courier)
+        print(f"Назначен {courier}.")
+
+    def _change_status(self) -> None:
+        number = self._read_int("Номер заказа: ")
+        order = self._service.get_order(number)
+        print(f"Текущий статус: {order.status.value}")
+        print("Доступные статусы:")
+        for key, status in self.STATUSES.items():
+            print(f"  {key}. {status.value}")
+        key = input("Выберите новый статус: ").strip()
+        status = self.STATUSES.get(key)
+        if status is None:
+            raise ValueError("Неизвестный статус")
+        order.change_status(status)
+        print("Статус обновлён.")
+        print(order.info())
