@@ -1,14 +1,14 @@
-from Models.Client import Client
-from Models.Courier import Courier
-from Models.Order import OrderStatus
-from Models.Order_item import OrderItem
-from Models.Delivery_metod import (
+from models.client import Client
+from models.courier import Courier
+from models.order import OrderStatus
+from models.order_item import OrderItem
+from models.delivery_metod import (
     StandardDelivery,
     ExpressDelivery,
     PickupDelivery,
 )
-from Services.Order_service import OrderService
-
+from services.order_service import OrderService
+from services.catalog import Catalog
 
 class ConsoleUI:
     """Консольный интерфейс. Отвечает только за ввод/вывод."""
@@ -29,6 +29,7 @@ class ConsoleUI:
 
     def __init__(self, service: OrderService):
         self._service = service
+        self._catalog = Catalog()
 
     def run(self) -> None:
         print("=== Консольный симулятор службы доставки ===")
@@ -95,17 +96,36 @@ class ConsoleUI:
         address = input("Адрес доставки: ")
         client = Client(name, phone, address)
         order = self._service.create_order(client)
+        print(f"\nЗаказ №{order.number} создан.")
 
         while True:
-            title = input("Название товара (или пусто для завершения): ").strip()
-            if not title:
-                break
-            quantity = self._read_int("Количество: ")
-            price = self._read_float("Цена за единицу: ")
-            order.add_item(OrderItem(title, quantity, price))
-            print("Позиция добавлена.")
+            # Выводим каталог
+            print("\nДоступные товары:")
+            products = self._catalog.get_products()
+            for i, product in enumerate(products, start=1):
+                print(f"  {i}. {product}")
+            print("  0. Завершить добавление товаров")
 
-        print(f"\nЗаказ №{order.number} создан.")
+            try:
+                choice = self._read_int("Выберите номер товара: ", min_value=0)
+                if choice == 0:
+                    break
+
+                # Получаем товар из каталога (индекс с 0)
+                product = self._catalog.get_product_by_index(choice - 1)
+
+                # Спрашиваем только количество
+                quantity = self._read_int("Количество: ")
+
+                # Создаем позицию заказа на основе товара из каталога
+                item = OrderItem(product.title, quantity, product.price)
+                order.add_item(item)
+                print(f"Товар '{product.title}' добавлен в заказ.")
+
+            except ValueError as e:
+                print(f"Ошибка: {e}")
+
+        print("\nИтоговое состояние заказа:")
         print(order.info())
 
     def _edit_order(self) -> None:
@@ -139,16 +159,41 @@ class ConsoleUI:
                 print(order.info())  # Показываем итоговое состояние
                 break
 
+
             elif choice == "1":
-                # Логика добавления товара
+
+                # Логика добавления товара из каталога
+
                 try:
-                    title = input("Название товара: ").strip()
+
+                    # Выводим каталог
+
+                    print("\nДоступные товары:")
+
+                    products = self._catalog.get_products()
+
+                    for i, product in enumerate(products, start=1):
+                        print(f"  {i}. {product}")
+
+                    print("  0. Отмена")
+
+                    choice_item = self._read_int("Выберите номер товара: ", min_value=0)
+
+                    if choice_item == 0:
+                        continue
+
+                    product = self._catalog.get_product_by_index(choice_item - 1)
+
                     quantity = self._read_int("Количество: ")
-                    price = self._read_float("Цена за единицу: ")
-                    item = OrderItem(title, quantity, price)
+
+                    item = OrderItem(product.title, quantity, product.price)
+
                     self._service.add_item(number, item)
-                    print("Товар добавлен.")
+
+                    print(f"Товар '{product.title}' добавлен в заказ.")
+
                 except ValueError as e:
+
                     print(f"Ошибка: {e}")
 
             elif choice == "2":
