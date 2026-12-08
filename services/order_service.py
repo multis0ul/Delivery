@@ -1,8 +1,8 @@
-from Models.Client import Client
-from Models.Courier import Courier
-from Models.Order import Order, OrderStatus
-from Models.Order_item import OrderItem
-from Models.Delivery_metod import DeliveryMethod
+from models.client import Client
+from models.courier import Courier
+from models.order import Order, OrderStatus
+from models.order_item import OrderItem
+from models.delivery_metod import DeliveryMethod
 
 
 class OrderService:

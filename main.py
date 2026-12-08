@@ -1,5 +1,5 @@
-from Services.Order_service import OrderService
-from UI.console_ui import ConsoleUI
+from services.order_service import OrderService
+from ui.console_ui import ConsoleUI
 
 
 def main() -> None:
