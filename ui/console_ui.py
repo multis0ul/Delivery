@@ -30,9 +30,21 @@ class ConsoleUI:
     def __init__(self, service: OrderService):
         self._service = service
         self._catalog = Catalog()
+        self._current_client: Client | None = None
 
     def run(self) -> None:
         print("=== Консольный симулятор службы доставки ===")
+        # Блок "авторизации"
+        print("\n--- Вход в систему ---")
+        while self._current_client is None:
+            try:
+                name = input("Введите ваше имя: ")
+                phone = input("Введите ваш телефон: ")
+                self._current_client = Client(name, phone)
+            except ValueError as e:
+                print(f"Ошибка: {e}. Попробуйте снова.")
+
+        print(f"\nДобро пожаловать, {self._current_client.name}!")
         while True:
             self._print_menu()
             choice = input("Выберите действие: ").strip()
@@ -91,11 +103,13 @@ class ConsoleUI:
 
     def _create_order(self) -> None:
         print("\n--- Создание заказа ---")
-        name = input("Имя клиента: ")
-        phone = input("Телефон клиента: ")
+        if self._current_client is None:
+            raise ValueError("Сначала войдите в систему")
+
         address = input("Адрес доставки: ")
-        client = Client(name, phone, address)
-        order = self._service.create_order(client)
+
+        # Передаем текущего клиента и адрес в сервис
+        order = self._service.create_order(self._current_client, address)
         print(f"\nЗаказ №{order.number} создан.")
 
         while True:
