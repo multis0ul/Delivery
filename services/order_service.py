@@ -16,8 +16,8 @@ class OrderService:
     def orders(self) -> list[Order]:
         return list(self._orders.values())
 
-    def create_order(self, client: Client) -> Order:
-        order = Order(self._next_number, client)
+    def create_order(self, client: Client, address: str) -> Order: # <--- АРГУМЕНТ ADDRESS
+        order = Order(self._next_number, client, address)
         self._orders[self._next_number] = order
         self._next_number += 1
         return order
