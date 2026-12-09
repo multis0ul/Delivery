@@ -147,7 +147,6 @@ class ConsoleUI:
         order = self._service.get_order(number)
 
         # Проверяем статус. Редактировать можно только "Созданные" заказы.
-        # (Эта проверка уже есть внутри Order, но лучше сразу предупредить пользователя)
         if order.status.value != "Создан":
             raise ValueError("Редактировать можно только заказы в статусе 'Создан'")
 
@@ -175,39 +174,24 @@ class ConsoleUI:
 
 
             elif choice == "1":
-
                 # Логика добавления товара из каталога
-
                 try:
-
                     # Выводим каталог
-
                     print("\nДоступные товары:")
-
                     products = self._catalog.get_products()
-
                     for i, product in enumerate(products, start=1):
                         print(f"  {i}. {product}")
-
                     print("  0. Отмена")
-
                     choice_item = self._read_int("Выберите номер товара: ", min_value=0)
-
                     if choice_item == 0:
                         continue
-
                     product = self._catalog.get_product_by_index(choice_item - 1)
-
                     quantity = self._read_int("Количество: ")
-
                     item = OrderItem(product.title, quantity, product.price)
-
                     self._service.add_item(number, item)
-
                     print(f"Товар '{product.title}' добавлен в заказ.")
 
                 except ValueError as e:
-
                     print(f"Ошибка: {e}")
 
             elif choice == "2":
@@ -216,7 +200,6 @@ class ConsoleUI:
                     print("Нечего удалять, заказ пуст.")
                     continue
                 try:
-                    # Просим номер товара (с 1), отнимаем 1 для Python (с 0)
                     item_idx = self._read_int("Номер товара для удаления: ") - 1
                     self._service.remove_item(number, item_idx)
                 except ValueError as e:

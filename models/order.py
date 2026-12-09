@@ -31,7 +31,7 @@ class Order:
 
         self._number = number
         self._client = client
-        self._address = address.strip()  # Сохраняем адрес
+        self._address = address.strip()
         self._items: list[OrderItem] = []
         self._delivery_method: DeliveryMethod | None = None
         self._courier: Courier | None = None
@@ -46,7 +46,7 @@ class Order:
         return self._client
 
     @property
-    def address(self) -> str:  # <--- НОВОЕ СВОЙСТВО
+    def address(self) -> str:
         return self._address
 
     @property
@@ -114,7 +114,7 @@ class Order:
         lines = [
             f"Заказ №{self._number} | Статус: {self._status.value}",
             f"Клиент: {self._client}",
-            f"Адрес доставки: {self._address}",  # <--- АДРЕС В ВЫВОДЕ
+            f"Адрес доставки: {self._address}",
             f"Позиции ({len(self._items)}):",
         ]
         if self._items:
