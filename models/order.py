@@ -13,7 +13,6 @@ class OrderStatus(Enum):
     CANCELLED = "Отменён"
 
 
-# Допустимые переходы статусов
 ALLOWED_TRANSITIONS = {
     OrderStatus.CREATED: {OrderStatus.PROCESSING, OrderStatus.CANCELLED},
     OrderStatus.PROCESSING: {OrderStatus.DELIVERING, OrderStatus.CANCELLED},
@@ -26,9 +25,13 @@ ALLOWED_TRANSITIONS = {
 class Order:
     """Заказ с инкапсулированным состоянием."""
 
-    def __init__(self, number: int, client: Client):
+    def __init__(self, number: int, client: Client, address: str):
+        if not address.strip():
+            raise ValueError("Адрес доставки не может быть пустым")
+
         self._number = number
         self._client = client
+        self._address = address.strip()  # Сохраняем адрес
         self._items: list[OrderItem] = []
         self._delivery_method: DeliveryMethod | None = None
         self._courier: Courier | None = None
@@ -41,6 +44,10 @@ class Order:
     @property
     def client(self) -> Client:
         return self._client
+
+    @property
+    def address(self) -> str:  # <--- НОВОЕ СВОЙСТВО
+        return self._address
 
     @property
     def items(self) -> list[OrderItem]:
@@ -68,16 +75,10 @@ class Order:
         self._items.append(item)
 
     def remove_item(self, item_index: int) -> None:
-        """Удаляет позицию из заказа по её индексу (начиная с 0)."""
-        # Проверяем статус
         if self._status != OrderStatus.CREATED:
             raise ValueError("Удалять товары можно только из заказа в статусе 'Создан'")
-
-        # Проверяем, что индекс корректен
         if item_index < 0 or item_index >= len(self._items):
             raise ValueError("Товара с таким номером нет в заказе")
-
-        # Удаляем
         removed_item = self._items.pop(item_index)
         print(f"Товар '{removed_item.title}' удален из заказа.")
 
@@ -102,9 +103,9 @@ class Order:
         if new_status == OrderStatus.DELIVERING and self._delivery_method is None:
             raise ValueError("Нельзя начать доставку без выбранного способа доставки")
         if (
-            new_status == OrderStatus.DELIVERING
-            and self._delivery_method.requires_courier()
-            and self._courier is None
+                new_status == OrderStatus.DELIVERING
+                and self._delivery_method.requires_courier()
+                and self._courier is None
         ):
             raise ValueError("Для начала доставки требуется назначить курьера")
         self._status = new_status
@@ -113,6 +114,7 @@ class Order:
         lines = [
             f"Заказ №{self._number} | Статус: {self._status.value}",
             f"Клиент: {self._client}",
+            f"Адрес доставки: {self._address}",  # <--- АДРЕС В ВЫВОДЕ
             f"Позиции ({len(self._items)}):",
         ]
         if self._items:
